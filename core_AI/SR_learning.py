@@ -74,28 +74,3 @@ class SR_learning_base(TD_learning_base):
         reward_vec = np.array(self.r.flatten())
         v_sr = (self.sr_matrix @ reward_vec).reshape(self.maze.shape)
         return v_sr
-
-
-if __name__ == "__main__":
-    s_0 = np.array([2,0])
-
-    maze = np.array([
-        [1,1,1,1],
-        [1,0,1,1],
-        [1,0,1,1],
-        [1,1,1,1]
-    ])
-    r = np.array([
-        [0,0,0,0],
-        [0,0,0,1],
-        [0,0,0,-1],
-        [0,0,0,0]    
-    ])
-
-    values = np.zeros(maze.shape) #, dtype=float())
-    sr = SR_learning_base(maze, r, values)
-    sr_matrix_history = sr.SR_learning(s_0)
-    v_sr = sr.get_V()
-    print(v_sr)
-    from visualize import plot_sr_matrix_history
-    plot_sr_matrix_history(maze, sr_matrix_history)
