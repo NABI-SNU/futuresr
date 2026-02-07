@@ -1,6 +1,7 @@
 #eigendecomposition to visualize grid cells
 import numpy as np
 import matplotlib.pyplot as plt
+from maze import *
 
 def transition_matrix(maze):
     m = make_matrix_from(maze)
@@ -79,3 +80,9 @@ def plot_from_maze(maze, filename=None, figsize=(15,15), grid_size=5, gamma=0.9)
     V, E = eigdecomp(M)
     V[V < 0] = 0
     plot_eigvecs(V, maze, grid_size=grid_size, filename=filename, figsize=figsize)
+
+if __name__ == "__main__":
+    maze = MazeGenerator(size=10).generate_maze(barrier_type='horizontal', reward_num=1)
+    maze_gen = maze.maze
+    # maze = square_maze(10)
+    plot_from_maze(maze_gen, filename='gen_maze.png')

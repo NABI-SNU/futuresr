@@ -72,21 +72,26 @@ def plot_maze_barrier_free_start(maze, r, s_0, ax=None, title='Maze: barrier=X, 
             else:
                 bg[i, j] = (1, 1, 1)  # free: white
     ax.imshow(bg)
-    ax.set_xticks(range(W))
+    ax.set_xticks(range(W))    
     ax.set_yticks(range(H))
     ax.set_title(title)
     plt.savefig("maze_barrier_free_start.png")
     return ax
 
-def plot_sr_matrix_history(maze, sr_matrix_history, name, log_every=50):
+def plot_sr_matrix_history(maze, sr_matrix_history, name, log_every=50, mask_zero=True):
     n = len(sr_matrix_history)
     fig, axes = plt.subplots(1, n, figsize=(4 * n, 4))
     if n == 1:
         axes = [axes]
-
+    cmap = plt.cm.RdYlGn.copy()
+    if mask_zero:
+        cmap.set_bad(color='white')
     for k in range(len(sr_matrix_history)):
         ax = axes[k]
-        sns.heatmap(sr_matrix_history[k], ax=ax, cmap='RdYlGn', annot=True, cbar_kws={'label': 'transition probability'}, vmin=0, vmax=1)
+        M = sr_matrix_history[k].astype(float)
+        if mask_zero:
+            M = np.where(M == 0, np.nan, M)
+        sns.heatmap(M, ax=ax, cmap=cmap, annot=True, cbar_kws={'label': 'transition probability'}, vmin=0, vmax=1)
         ax.set_title(f'SR matrix (step {(k+1)*log_every})')
         ax.set_xticks(range(maze.shape[1]))
         ax.set_yticks(range(maze.shape[0]))
@@ -95,7 +100,7 @@ def plot_sr_matrix_history(maze, sr_matrix_history, name, log_every=50):
     plt.show()
     plt.savefig(f"{name}_sr_matrix_history.png")
 
-def plot_sr_row_on_maze(maze, sr_matrix, row_idx, ax=None):
+def plot_sr_row_on_maze(maze, sr_matrix, row_idx, ax=None, mask_zero=True):
     """
     Plot one row of the SR matrix (successor representation from state row_idx)
     projected onto the 2D maze. Optionally mask cells where SR value is below min_value.
@@ -103,15 +108,19 @@ def plot_sr_row_on_maze(maze, sr_matrix, row_idx, ax=None):
     - maze: (H, W), 1=free, 0=wall
     - sr_matrix: (n_states, n_states), row-major flat state index
     - row_idx: flat index of the source state (row of sr_matrix)
-    - min_value: if set, cells with SR value < min_value are masked (nan) so only "big enough" values show
+    - mask_zero: if True, cells with SR=0 are not colored (shown as white)
     """
     n_rows, n_cols = maze.shape
     row_1d = sr_matrix[row_idx, :].reshape(n_rows, n_cols)
     # mask walls
     projected = np.where(maze == 1, row_1d, np.nan)
+    if mask_zero:
+        projected = np.where(projected == 0, np.nan, projected)
     if ax is None:
         fig, ax = plt.subplots(1, 1, figsize=(5, 5))
-    sns.heatmap(projected, ax=ax, cmap='viridis', annot=True, cbar_kws={'label': 'M(row_idx, ·)'},
+    cmap = plt.cm.viridis.copy()
+    cmap.set_bad(color='white')
+    sns.heatmap(projected, ax=ax, cmap=cmap, annot=True, cbar_kws={'label': 'M(row_idx, ·)'},
                 xticklabels=range(n_cols), yticklabels=range(n_rows))
     ax.set_title(f'SR row {row_idx} on maze (source state)')
     return ax
@@ -138,7 +147,7 @@ def plot_sr_rows_on_maze(maze, sr_matrix, name, row_indices=None, n_cols=4):
     plt.savefig(f"{name}_sr_rows_on_maze.png")
     return fig
 
-def plot_sr_col_on_maze(maze, sr_matrix, col_idx, ax=None, title=None):
+def plot_sr_col_on_maze(maze, sr_matrix, col_idx, ax=None, title=None, mask_zero=True):
     """
     Plot one column of the SR matrix (successor representation *to* state col_idx)
     projected onto the 2D maze. M(:, s') = "from each state, expected discounted visits to s'".
@@ -146,13 +155,18 @@ def plot_sr_col_on_maze(maze, sr_matrix, col_idx, ax=None, title=None):
     - maze: (H, W), 1=free, 0=wall
     - sr_matrix: (n_states, n_states), row-major flat state index
     - col_idx: flat index of the *target* state s' (column of sr_matrix)
+    - mask_zero: if True, cells with SR=0 are not colored (shown as white)
     """
     n_rows, n_cols = maze.shape
     col_1d = sr_matrix[:, col_idx].reshape(n_rows, n_cols)
     projected = np.where(maze == 1, col_1d, np.nan)
+    if mask_zero:
+        projected = np.where(projected == 0, np.nan, projected)
     if ax is None:
         fig, ax = plt.subplots(1, 1, figsize=(5, 5))
-    sns.heatmap(projected, ax=ax, cmap='viridis', annot=True, cbar_kws={'label': "M(·, s')"},
+    cmap = plt.cm.viridis.copy()
+    cmap.set_bad(color='white')
+    sns.heatmap(projected, ax=ax, cmap=cmap, annot=True, cbar_kws={'label': "M(·, s')"},
                 xticklabels=range(n_cols), yticklabels=range(n_rows))
     if title is None:
         title = f"SR column s'={col_idx} on maze (target state)"
@@ -187,7 +201,7 @@ def plot_sr_col_at_reward_on_maze(maze, r, sr_matrix, name):
 
 
 def plot_sr_open_field_fig2c(maze, sr_matrix, col_indices=None, name='open_field',
-                             share_caxis=True, annot=False, n_cols=3, figsize_per=3):
+                             share_caxis=True, annot=False, n_cols=3, figsize_per=3, mask_zero=True):
     """
     Plot SR columns as 2D open-field place fields (Figure 2c style from Stachenfeld et al. 2017).
     Each subplot is M(·, s') for one state s', reshaped to the 2D maze layout.
@@ -197,6 +211,7 @@ def plot_sr_open_field_fig2c(maze, sr_matrix, col_indices=None, name='open_field
     - col_indices: flat indices of states s' to plot; if None, plot a grid of states (e.g. 9)
     - share_caxis: use same vmin/vmax for all panels
     - annot: if True, show values in cells (no for paper-style)
+    - mask_zero: if True, cells with SR=0 are not colored (shown as white)
     """
     n_rows, n_cols_maze = maze.shape
     n_states = maze.shape[0] * maze.shape[1]
@@ -221,17 +236,24 @@ def plot_sr_open_field_fig2c(maze, sr_matrix, col_indices=None, name='open_field
         for idx in col_indices:
             col_1d = sr_matrix[:, idx].reshape(n_rows, n_cols_maze)
             projected = np.where(maze == 1, col_1d, np.nan)
+            if mask_zero:
+                projected = np.where(projected == 0, np.nan, projected)
             all_vals.append(projected[~np.isnan(projected)])
         if all_vals:
             concat = np.concatenate(all_vals)
             if len(concat) > 0:
                 vmin, vmax = np.nanmin(concat), np.nanmax(concat)
 
+    cmap = plt.cm.viridis.copy()
+    if mask_zero:
+        cmap.set_bad(color='white')
     for i, s_prime in enumerate(col_indices):
         ax = axes.flat[i]
         col_1d = sr_matrix[:, s_prime].reshape(n_rows, n_cols_maze)
         projected = np.where(maze == 1, col_1d, np.nan)
-        im = ax.imshow(projected, cmap='viridis', vmin=vmin, vmax=vmax, aspect='equal')
+        if mask_zero:
+            projected = np.where(projected == 0, np.nan, projected)
+        im = ax.imshow(projected, cmap=cmap, vmin=vmin, vmax=vmax, aspect='equal')
         if annot:
             for ri in range(n_rows):
                 for ci in range(n_cols_maze):
