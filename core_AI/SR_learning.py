@@ -1,5 +1,5 @@
 import numpy as np
-from TD_learning import TD_learning_base
+from core_AI.TD_learning import TD_learning_base
 import itertools as it
 
 class SR_learning_base(TD_learning_base):
