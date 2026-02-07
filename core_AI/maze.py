@@ -85,7 +85,7 @@ class MazeGenerator():
         mid = self.size // 2
         x = np.random.choice(range(self.size - barrier_length), replace=False)
         self.maze[mid, x:x+barrier_length] = 0
-        self.r[:, x:x+barrier_length] = 0
+        self.r[mid, x:x+barrier_length] = 0
 
     def add_diagonal_barrier(self):
         barrier_length = self.size // 3 
@@ -110,8 +110,9 @@ class MazeGenerator():
     def generate_maze(self, barrier_type='horizontal', reward_num=1):
         '''
         barrier added first, then rewards... (for now)
+        barrier_type: 'horizontal', 'diagonal', 'random', or 'none' (open field)
         '''
-        if barrier_type is None:
+        if barrier_type is None or barrier_type == 'none':
             pass
         elif barrier_type == 'horizontal':
             self.add_horizontal_barrier()
