@@ -37,7 +37,7 @@ def hexagonal_maze(size):
     mid = np.ones((size, 3*size))
     return np.vstack([upper, lower])
     
-def hairpin_maze():
+def hairpin_maze(): #todo make it more bigger and generalizable like in the paper
     return np.array([
         [1,1,1,1,1],
         [1,0,1,0,1],

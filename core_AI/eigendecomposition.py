@@ -1,6 +1,7 @@
 #eigendecomposition to visualize grid cells
 import numpy as np
 import matplotlib.pyplot as plt
+import itertools as it
 from maze import *
 
 def transition_matrix(maze):
@@ -20,7 +21,7 @@ def make_matrix_from(maze):
     
     states = [np.array(s) for s in it.product(range(maze.shape[0]), range(maze.shape[1])) if maze[s[0], s[1]] == 1]
     adja = np.eye(len(states))
-    idx = np.zeros(maze.shape, dtype=np.int)
+    idx = np.zeros(maze.shape, dtype=np.int32)
     c = 0
     for i in range(maze.shape[0]):
         for j in range(maze.shape[1]):
@@ -82,7 +83,19 @@ def plot_from_maze(maze, filename=None, figsize=(15,15), grid_size=5, gamma=0.9)
     plot_eigvecs(V, maze, grid_size=grid_size, filename=filename, figsize=figsize)
 
 if __name__ == "__main__":
-    maze = MazeGenerator(size=10).generate_maze(barrier_type='horizontal', reward_num=1)
-    maze_gen = maze.maze
+    maze, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='horizontal', reward_num=1)
     # maze = square_maze(10)
-    plot_from_maze(maze_gen, filename='gen_maze.png')
+    plot_from_maze(maze, filename='gen_maze_horizontal.png')
+    maze2, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='diagonal', reward_num=1)
+    plot_from_maze(maze2, filename='gen_maze_diagonal.png')
+    plt.figure()
+    plt.imshow(maze2, cmap='binary', vmin=0, vmax=1)  # 0=black (wall), 1=white (free)
+    plt.xticks(range(maze2.shape[1]))
+    plt.yticks(range(maze2.shape[0]))
+    plt.title('Maze (diagonal barrier)')
+    plt.savefig('maze_diagonal.png')
+
+    plt.close()
+
+    maze3 = hairpin_maze()
+    plot_from_maze(maze3, filename='gen_maze_hairpin.png')
