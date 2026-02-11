@@ -55,7 +55,7 @@ def learn(args):
     SR_learning_base: implements SR learning algorithm
     returns maze, reward, start state, SR learning base object, SR matrix history, value function V(s)
     '''
-    #! does not use default mazes 
+    #! uses MazeGenerator class to generate maze, reward, start state
     maze, r, s_0 = MazeGenerator(size=args.maze_size).generate_maze(barrier_type=args.barrier_type, reward_num=args.reward_num)
     sr = SR_learning_base(maze, r, values=np.zeros(maze.shape))
     sr_matrix_history = sr.SR_learning(s_0)
@@ -67,19 +67,19 @@ def main():
     args = get_parser().parse_args()
     np.random.seed(args.seed)
     if args.sr_learning:  
-        maze, r, s_0, sr, sr_matrix_history, v_sr = learn(args)
+        maze, r, s_0, sr, sr_matrix_history, v_sr = learn(args) #maze_size, barrier_type, reward_num is set through args 
         #visualizing
         if args.visualize:
-            plot_maze_barrier_free_start(maze, r, s_0)
+            plot_maze_barrier_free_start(maze, r, s_0) # plot: maze with barrier and free start #todo 얘는 지금 plot이 더러워서 안 쓰시는 게 나을 겁니다! 
 
-            name = set_maze_cfg(args)
-            plot_sr_matrix_history(maze, sr_matrix_history, name)
+            name = set_maze_cfg(args) #name for saving figures 
+            plot_sr_matrix_history(maze, sr_matrix_history, name) #2-a plot: SR matrix history #todo 얘는 괜찮습니다! 
 
-            plot_sr_col_at_reward_on_maze(maze, r, sr.sr_matrix, name)
+            plot_sr_col_at_reward_on_maze(maze, r, sr.sr_matrix, name) #2-b plot: SR column at reward #todo 얘는 괜찮습니다! 
 
             # 2D open-field SR place fields (when no barriers)
             if (maze == 0).sum() == 0:
-                plot_sr_open_field_fig2c(maze, sr.sr_matrix, name=name, share_caxis=True, annot=False)
+                plot_sr_open_field_fig2c(maze, sr.sr_matrix, name=name, share_caxis=True, annot=False) #2-c plot: SR open field #todo 얘는 괜찮습니다! 
     
     elif args.td_learning:
         pass #todo implement comparison of TD learning // SR learning 
@@ -87,7 +87,6 @@ def main():
     with different reward distributions
     - TD learning: goes through learning process for each reward distribution
     - SR learning: learns SR once regardless of all reward distributions
-    - #? preconception == reward and transition probability are independent 
     '''
 
 if __name__ == "__main__":

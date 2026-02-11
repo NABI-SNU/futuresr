@@ -4,6 +4,9 @@ import matplotlib.pyplot as plt
 import itertools as it
 from maze import *
 
+########################################################
+# making transition matrix from maze
+########################################################
 def transition_matrix(maze):
     m = make_matrix_from(maze)
     return m / m.sum(axis=1)
@@ -43,13 +46,28 @@ def sr_matrix_from(maze, gamma):
     T = transition_matrix(maze)
     n = T.shape[0]
     return np.linalg.inv(np.eye(n) - gamma * T)
-    
+
+########################################################
+# Eigendecomposition and plotting eigvec to the maze
+########################################################
 def eigdecomp(M):
-    E, V = np.linalg.eig(M)
+    '''
+    input: matrix M
+    output: eigenvectors sorted by eigenvalues in descending order
+
+    considering that M is transition matrix (row stochastic)
+    biggest eigval = 1 (steady state)
+
+    - 재밌는 부분: when there are multiple eigvals = 1, the eigenvectors are not unique -> multiple solutions
+    '''
+    E, V = np.linalg.eig(M) 
     idx = np.argsort(E)[::-1]
     return V[:, idx[:]].astype(float), E
 
 def vec2maze(vec, maze):
+    '''
+    plotting eigen vector to the shape of the maze
+    '''
     vec_iter = iter(vec)
     res = []
     walls = []
@@ -76,26 +94,46 @@ def plot_eigvecs(eig_vecs, maze, grid_size=10, filename=None, figsize=(15,15)):
         plt.savefig(filename, bbox_inches='tight')
     plt.show()
     
+########################################################
+# Plotting from maze
+########################################################
 def plot_from_maze(maze, filename=None, figsize=(15,15), grid_size=5, gamma=0.9):
+    '''
+    plotting the eigenvectors of the SR matrix
+    input: maze, filename, figsize, grid_size, gamma
+    output: None
+    '''
     M = sr_matrix_from(maze, gamma)
     V, E = eigdecomp(M)
     V[V < 0] = 0
     plot_eigvecs(V, maze, grid_size=grid_size, filename=filename, figsize=figsize)
 
-if __name__ == "__main__":
-    maze, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='horizontal', reward_num=1)
-    # maze = square_maze(10)
-    plot_from_maze(maze, filename='gen_maze_horizontal.png')
-    maze2, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='diagonal', reward_num=1)
-    plot_from_maze(maze2, filename='gen_maze_diagonal.png')
-    plt.figure()
-    plt.imshow(maze2, cmap='binary', vmin=0, vmax=1)  # 0=black (wall), 1=white (free)
-    plt.xticks(range(maze2.shape[1]))
-    plt.yticks(range(maze2.shape[0]))
-    plt.title('Maze (diagonal barrier)')
-    plt.savefig('maze_diagonal.png')
-
+def plot_maze(maze, filename=None, figsize=(15,15)):
+    '''
+    plotting the maze
+    input: maze, filename, figsize
+    output: None
+    '''
+    plt.figure(figsize=figsize)
+    plt.imshow(maze, cmap='gray', vmin=0, vmax=1)  # 0=black (wall), 1=white (free)
+    plt.xticks(range(maze.shape[1]))
+    plt.yticks(range(maze.shape[0]))
+    plt.title('Maze')
+    plt.savefig(filename)
     plt.close()
 
+if __name__ == "__main__":
+
+    #! Case of using MazeGenerator class: open field
+    maze, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='horizontal', reward_num=1)
+    plot_from_maze(maze, filename='eigvec_maze_horizontal.png')
+    plot_maze(maze, filename='maze_horizontal.png')
+    # maze2, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='diagonal', reward_num=1)
+    # plot_from_maze(maze2, filename='gen_maze_diagonal.png')
+    # plot_maze(maze2, filename='maze_diagonal.png')
+    
+    #! Case of using default maze: ex) hairpinmaze
     maze3 = hairpin_maze()
-    plot_from_maze(maze3, filename='gen_maze_hairpin.png')
+    plot_from_maze(maze3, filename='eigvec_maze_hairpin.png')
+    plt.matshow(maze3, cmap='gray', vmin=0, vmax=1)  # 0=black (wall), 1=white (free)
+    plt.savefig('maze_hairpin.png', bbox_inches='tight')
