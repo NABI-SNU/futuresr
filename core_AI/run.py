@@ -1,19 +1,31 @@
 import numpy as np
-from TD_learning import TD_learning_base
 import itertools as it
 import matplotlib.pyplot as plt
 import seaborn as sns
 import argparse
 import time
-from maze import MazeGenerator
-from SR_learning import SR_learning_base
-from visualize import (
-    plot_maze_barrier_free_start,
-    plot_sr_matrix_history,
-    plot_sr_rows_on_maze,
-    plot_sr_col_at_reward_on_maze,
-    plot_sr_open_field_fig2c,
-)
+try:
+    from core_AI.TD_learning import TD_learning_base
+    from core_AI.maze import MazeGenerator
+    from core_AI.SR_learning import SR_learning_base
+    from core_AI.visualize import (
+        plot_maze_barrier_free_start,
+        plot_sr_matrix_history,
+        plot_sr_rows_on_maze,
+        plot_sr_col_at_reward_on_maze,
+        plot_sr_open_field_fig2c,
+    )
+except ImportError:
+    from TD_learning import TD_learning_base
+    from maze import MazeGenerator
+    from SR_learning import SR_learning_base
+    from visualize import (
+        plot_maze_barrier_free_start,
+        plot_sr_matrix_history,
+        plot_sr_rows_on_maze,
+        plot_sr_col_at_reward_on_maze,
+        plot_sr_open_field_fig2c,
+    )
 
 def str2bool(v):
     if isinstance(v, bool):

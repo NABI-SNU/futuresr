@@ -60,7 +60,7 @@ class TD_learning_base():
     def alpha(self, s):
         return 1 / (self.get_visited(s) + 1)
 
-    def TD_learning(self, s_0, max_iter=500, alpha=0.1, gamma=0.9): #! should i make it a one run / or multiple for visualization / training 
+    def TD_learning(self, s_0, max_iter=500, alpha=0.1, gamma=0.9, log_every=50):
         '''
         TD learning algorithm to update the value function V(s)
         input: maze, reward, value function V(s)
@@ -94,7 +94,7 @@ class TD_learning_base():
             if self.R(s_new) != 0:
                 s_new = s_0
 
-            if i % 50 == 0:
+            if i % log_every == 0:
                 values_history.append(self.values.copy())
         return values_history
     

@@ -2,7 +2,10 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import itertools as it
-from maze import *
+try:
+    from core_AI.maze import *
+except ImportError:
+    from maze import *
 
 ########################################################
 # making transition matrix from maze

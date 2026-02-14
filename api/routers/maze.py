@@ -1,76 +1,53 @@
-"""미로 관련 API 라우터"""
-from fastapi import APIRouter, Depends
+from __future__ import annotations
 
-from api.schemas.maze import MazeCreate, MazeResponse
-from api.services.session_manager import SessionManager
-from api.services.maze_service import MazeService
-from api.utils.converters import numpy_to_list
+from fastapi import APIRouter, HTTPException
 
-router = APIRouter()
+from api.schemas.maze import (
+    MazeGenerateRequest,
+    MazePresetRequest,
+    MazePresetsResponse,
+    MazeResponse,
+    MazeValidateRequest,
+    MazeValidateResponse,
+)
+from api.services.maze_service import (
+    generate_maze,
+    get_preset_maze,
+    list_presets,
+    validate_maze,
+)
 
-
-def get_session_manager() -> SessionManager:
-    """의존성 주입: SessionManager 인스턴스 반환"""
-    from api.main import session_manager
-    return session_manager
-
-
-@router.post("/sessions/{session_id}/maze", response_model=MazeResponse, status_code=201)
-async def create_maze(
-    session_id: str,
-    maze_config: MazeCreate,
-    manager: SessionManager = Depends(get_session_manager)
-):
-    """
-    미로 생성
-    
-    - 지정된 세션에 새로운 미로를 생성합니다
-    - 미로 타입: generated, square, circular, hexagonal, hairpin, multicomp
-    - 생성된 미로는 세션에 저장됩니다
-    """
-    # 세션 검증
-    session = manager.get_session(session_id)
-    
-    # 미로 생성
-    maze_data = MazeService.create_maze(maze_config)
-    
-    # 세션에 저장
-    session.mazes[maze_data.maze_id] = maze_data
-    
-    # 응답 생성
-    return MazeResponse(
-        maze_id=maze_data.maze_id,
-        maze_array=numpy_to_list(maze_data.maze),
-        reward_array=numpy_to_list(maze_data.reward),
-        start_position=numpy_to_list(maze_data.start_pos),
-        preview_image_url=None  # TODO: 프리뷰 이미지 생성
-    )
+maze_router = APIRouter()
 
 
-@router.get("/sessions/{session_id}/mazes/{maze_id}", response_model=MazeResponse)
-async def get_maze(
-    session_id: str,
-    maze_id: str,
-    manager: SessionManager = Depends(get_session_manager)
-):
-    """
-    미로 조회
-    
-    - 세션에 저장된 미로 정보를 조회합니다
-    """
-    from api.utils.exceptions import MazeNotFoundError
-    
-    session = manager.get_session(session_id)
-    
-    if maze_id not in session.mazes:
-        raise MazeNotFoundError(maze_id)
-    
-    maze_data = session.mazes[maze_id]
-    
-    return MazeResponse(
-        maze_id=maze_data.maze_id,
-        maze_array=numpy_to_list(maze_data.maze),
-        reward_array=numpy_to_list(maze_data.reward),
-        start_position=numpy_to_list(maze_data.start_pos),
-        preview_image_url=None
-    )
+@maze_router.get("/presets", response_model=MazePresetsResponse)
+def get_maze_presets() -> MazePresetsResponse:
+    return MazePresetsResponse(presets=list_presets())
+
+
+@maze_router.post("/preset", response_model=MazeResponse)
+def create_preset_maze(payload: MazePresetRequest) -> MazeResponse:
+    try:
+        result = get_preset_maze(name=payload.name, size=payload.size)
+        return MazeResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@maze_router.post("/generate", response_model=MazeResponse)
+def create_generated_maze(payload: MazeGenerateRequest) -> MazeResponse:
+    try:
+        result = generate_maze(
+            size=payload.size,
+            barrier_type=payload.barrier_type,
+            reward_num=payload.reward_num,
+            seed=payload.seed,
+        )
+        return MazeResponse(**result)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@maze_router.post("/validate", response_model=MazeValidateResponse)
+def validate_maze_input(payload: MazeValidateRequest) -> MazeValidateResponse:
+    return MazeValidateResponse(**validate_maze(payload.maze))
