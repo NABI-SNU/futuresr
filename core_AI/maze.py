@@ -98,8 +98,11 @@ class MazeGenerator():
         self.maze = np.ones((size, size))
         self.r = np.zeros((size, size))
 
-    def add_horizontal_barrier(self): #adhoc for now just horizontal 
-        barrier_length = self.size // 3 
+    def add_horizontal_barrier(self, length=None): #adhoc for now just horizontal 
+        if length is None:
+            barrier_length = self.size // 3 
+        else:
+            barrier_length = length
         mid = self.size // 2
         x = np.random.choice(range(self.size - barrier_length), replace=False)
         self.maze[mid, x:x+barrier_length] = 0
@@ -108,8 +111,10 @@ class MazeGenerator():
     def add_diagonal_barrier(self):
         barrier_length = self.size // 3 
         x = np.random.choice(range(self.size - barrier_length), replace=False)
-        self.maze[x:x+barrier_length, x:x+barrier_length] = 0
-        self.r[x:x+barrier_length, x:x+barrier_length] = 0
+        for i in range(barrier_length):
+            for j in range(barrier_length):
+                self.maze[x+i, x+j] = 0
+                self.r[x+i, x+j] = 0
 
     def add_reward(self, num=1): #may be reward / punishment 
         free_flat = np.where(self.maze.flatten() == 1)[0]  # indices where maze == 1
@@ -125,7 +130,7 @@ class MazeGenerator():
             raise ValueError(f"Number of rewards must be between 0 and the number of free cells (maze==1), got num={num}, n_free={n_free}")
 
 
-    def generate_maze(self, barrier_type='horizontal', reward_num=1):
+    def generate_maze(self, barrier_type='horizontal', reward_num=1, length=None):
         '''
         barrier added first, then rewards... (for now)
         barrier_type: 'horizontal', 'diagonal', 'random', or 'none' (open field)
@@ -133,7 +138,7 @@ class MazeGenerator():
         if barrier_type is None or barrier_type == 'none':
             pass
         elif barrier_type == 'horizontal':
-            self.add_horizontal_barrier()
+            self.add_horizontal_barrier(length=length)
         elif barrier_type == 'random':
             self.add_random_barrier() #todo implement
         elif barrier_type == 'diagonal':
