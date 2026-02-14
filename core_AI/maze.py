@@ -38,8 +38,6 @@ def hexagonal_maze(size):
     return np.vstack([upper, lower])
     
 def hairpin_maze(): 
-#todo make it more bigger and 
-#todo generalizable like in the paper
     return np.array([
         [1,1,1,1,1],
         [1,0,1,0,1],
@@ -48,6 +46,24 @@ def hairpin_maze():
         [1,1,1,1,1]
     ])
 
+def hairpin_maze_general(n):
+    n = 9 #for now we use 9 
+    g = np.full((n, n), 1, dtype=np.int8)
+    # Rows 1,3,5,7 are horizontal walls
+    for r in range(1, n-1, 2):
+        if ((r - 1) // 2) % 2 == 0:
+            g[r, 1:n] = 0
+            # if r+1 < n-1:
+            #     g[r+1, n-2] = 0  # connector down at right edge
+        else:
+            g[r, 0:n-1] = 0
+            # if r + 1 < n-1:
+            #     g[r+1, 1] = 0    # connector down at left edge
+
+    # Optional: define start/end
+    start = (0, 0)
+    end   = (n-1, 0)  # end near bottom-left (you can change)
+    return g, start, end
 
 def multicomp_maze(): #todo expand to generalized sizes 
     maze = np.ones((20, 20))
@@ -133,3 +149,13 @@ class MazeGenerator():
         s_0 = np.array(np.unravel_index(flat_idx, self.maze.shape))  # (row, col)
         return self.maze, self.r, s_0
 
+if __name__ == "__main__":
+    maze, start, end = hairpin_maze_general(9)
+    print(maze)
+    print("start:", start, "end:", end)
+    import matplotlib.pyplot as plt
+
+    plt.imshow(maze, interpolation="nearest")
+    plt.xticks(range(9)); plt.yticks(range(9))
+    plt.scatter([start[1], end[1]], [start[0], end[0]], marker="o")
+    # plt.savefig("hairpin_maze_big.png")

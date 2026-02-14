@@ -128,12 +128,16 @@ if __name__ == "__main__":
     maze, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='horizontal', reward_num=1)
     plot_from_maze(maze, filename='eigvec_maze_horizontal.png')
     plot_maze(maze, filename='maze_horizontal.png')
-    # maze2, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='diagonal', reward_num=1)
-    # plot_from_maze(maze2, filename='gen_maze_diagonal.png')
-    # plot_maze(maze2, filename='maze_diagonal.png')
+    maze2, R, S_0 = MazeGenerator(size=10).generate_maze(barrier_type='diagonal', reward_num=1)
+    plot_from_maze(maze2, filename='gen_maze_diagonal.png')
+    plot_maze(maze2, filename='maze_diagonal.png')
     
     #! Case of using default maze: ex) hairpinmaze
     maze3 = hairpin_maze()
     plot_from_maze(maze3, filename='eigvec_maze_hairpin.png')
     plt.matshow(maze3, cmap='gray', vmin=0, vmax=1)  # 0=black (wall), 1=white (free)
     plt.savefig('maze_hairpin.png', bbox_inches='tight')
+
+    maze4, start, end = hairpin_maze_general(9)
+    plot_from_maze(maze4, filename='eigvec_maze_hairpin_general.png')
+    plot_maze(maze4, filename='maze_hairpin_general.png')
