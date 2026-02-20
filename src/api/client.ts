@@ -1,57 +1,108 @@
+/**
+ * @file API client — typed fetch wrappers for all backend endpoints.
+ *
+ * Uses raw `fetch` (no axios). All requests go through Vite's dev proxy
+ * (`/api` → `http://127.0.0.1:8000`), so `BASE_URL` defaults to `''`.
+ *
+ * ## Endpoints (8 total)
+ * - **Maze**: `getPresets`, `createPresetMaze`, `generateMaze`, `validateMaze`
+ * - **Learning**: `runTDLearning`, `runSRLearning`, `revalueSR`
+ * - **Eigen**: `computeEigen`
+ *
+ * ## Error handling
+ * Non-2xx responses throw `ApiError` with `status` and `detail` fields.
+ * The caller (store's `runAll`, component handlers) catches and sets `error` state.
+ *
+ * ## Refactoring notes
+ * - `request<T>()` and `post<T>()` are generic helpers; if request complexity grows
+ *   (auth headers, retries, AbortController), consider a class-based client or
+ *   wrapping with a library like ky.
+ * - `BASE_URL` is read once at module load from `VITE_API_URL` env var.
+ */
 import type {
-  LearnRequest,
-  LearnResponse,
-  MazeCreateRequest,
-  MazeCreateResponse,
-  SessionCreateResponse,
-  VisualizeResponse,
-} from '../types/api'
+  PresetsResponse,
+  PresetMazeRequest,
+  GenerateMazeRequest,
+  MazeResponse,
+  ValidateResponse,
+  LearningRequest,
+  TDLearningResponse,
+  SRLearningResponse,
+  SRRevalueRequest,
+  SRRevalueResponse,
+  EigenRequest,
+  EigenResponse,
+} from './types';
 
-const API_BASE =
-  (import.meta.env.VITE_API_BASE as string | undefined) ||
-  'http://localhost:8000'
+const BASE_URL = import.meta.env.VITE_API_URL ?? '';
 
-const buildUrl = (path: string) => {
-  if (path.startsWith('http')) return path
-  return `${API_BASE}${path}`
+class ApiError extends Error {
+  status: number;
+  detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+  }
 }
 
-const requestJson = async <T>(path: string, options?: RequestInit) => {
-  const response = await fetch(buildUrl(path), {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...init,
     headers: {
       'Content-Type': 'application/json',
-      ...(options?.headers ?? {}),
+      ...init?.headers,
     },
-    ...options,
-  })
-
-  if (!response.ok) {
-    const message = await response.text()
-    throw new Error(message || `${response.status} ${response.statusText}`)
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new ApiError(res.status, body.detail ?? JSON.stringify(body));
   }
-
-  return (await response.json()) as T
+  return res.json();
 }
 
-export const apiClient = {
-  createSession: () =>
-    requestJson<SessionCreateResponse>('/api/sessions', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    }),
-  createMaze: (sessionId: string, payload: MazeCreateRequest) =>
-    requestJson<MazeCreateResponse>(`/api/sessions/${sessionId}/maze`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  runLearning: (sessionId: string, payload: LearnRequest) =>
-    requestJson<LearnResponse>(`/api/sessions/${sessionId}/learn`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  visualize: (sessionId: string, experimentId: string) =>
-    requestJson<VisualizeResponse>(
-      `/api/sessions/${sessionId}/visualize/${experimentId}`,
-    ),
-  imageUrl: (path: string) => buildUrl(path),
+function post<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method: 'POST', body: JSON.stringify(body) });
 }
+
+// === Maze endpoints ===
+
+export function getPresets(): Promise<PresetsResponse> {
+  return request<PresetsResponse>('/api/maze/presets');
+}
+
+export function createPresetMaze(req: PresetMazeRequest): Promise<MazeResponse> {
+  return post<MazeResponse>('/api/maze/preset', req);
+}
+
+export function generateMaze(req: GenerateMazeRequest): Promise<MazeResponse> {
+  return post<MazeResponse>('/api/maze/generate', req);
+}
+
+export function validateMaze(maze: number[][]): Promise<ValidateResponse> {
+  return post<ValidateResponse>('/api/maze/validate', { maze });
+}
+
+// === Learning endpoints ===
+
+export function runTDLearning(req: LearningRequest): Promise<TDLearningResponse> {
+  return post<TDLearningResponse>('/api/learn/td', req);
+}
+
+export function runSRLearning(req: LearningRequest): Promise<SRLearningResponse> {
+  return post<SRLearningResponse>('/api/learn/sr', req);
+}
+
+export function revalueSR(req: SRRevalueRequest): Promise<SRRevalueResponse> {
+  return post<SRRevalueResponse>('/api/learn/sr/revalue', req);
+}
+
+// === Eigen endpoint ===
+
+export function computeEigen(req: EigenRequest): Promise<EigenResponse> {
+  return post<EigenResponse>('/api/eigen', req);
+}
+
+export { ApiError };
