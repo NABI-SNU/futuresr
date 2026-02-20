@@ -1,9 +1,5 @@
 import numpy as np
-
-try:
-    from core_AI.TD_learning import TD_learning_base
-except ImportError:
-    from TD_learning import TD_learning_base
+from .TD_learning import TD_learning_base
 import itertools as it
 
 
@@ -101,3 +97,18 @@ class SR_learning_base(TD_learning_base):
             reward_vec = np.asarray(reward_vec).flatten()
         v_sr = (self.sr_matrix @ reward_vec).reshape(self.maze.shape)
         return v_sr
+
+
+class L2_dist_learning:
+    """
+    default using maze derived already
+    """
+
+    def __init__(self, maze):
+        H, W = maze.shape
+        self.rr, self.cc = np.meshgrid(np.arange(H), np.arange(W), indexing="ij")
+
+    def dist_matrix(self, row, col):
+        # does not take account of the wall
+        d = np.sqrt((self.rr - row) ** 2 + (self.cc - col) ** 2).astype(float)
+        return d

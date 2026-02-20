@@ -159,7 +159,7 @@ def plot_sr_col_on_maze(maze, sr_matrix, col_idx, ax=None, title=None, mask_zero
     """
     n_rows, n_cols = maze.shape
     col_1d = sr_matrix[:, col_idx].reshape(n_rows, n_cols)
-    projected = np.where(maze == 1, col_1d, np.nan)
+    projected = np.where(maze == 1, col_1d, np.nan) #project the col on the maze
     if mask_zero:
         projected = np.where(projected == 0, np.nan, projected)
     if ax is None:
