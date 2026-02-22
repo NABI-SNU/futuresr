@@ -2,7 +2,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import itertools as it
-from maze import *
+from .maze import *
 
 ########################################################
 # making transition matrix from maze
@@ -120,7 +120,7 @@ def plot_maze(maze, filename=None, figsize=(15,15)):
     plt.yticks(range(maze.shape[0]))
     plt.title('Maze')
     plt.savefig(filename)
-    plt.close()
+    plt.show()
 
 if __name__ == "__main__":
 

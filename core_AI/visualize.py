@@ -158,7 +158,12 @@ def plot_sr_col_on_maze(maze, sr_matrix, col_idx, ax=None, title=None, mask_zero
     - mask_zero: if True, cells with SR=0 are not colored (shown as white)
     """
     n_rows, n_cols = maze.shape
-    col_1d = sr_matrix[:, col_idx].reshape(n_rows, n_cols)
+    if not isinstance(col_idx, list):      
+        col_1d = sr_matrix[:, col_idx].reshape(n_rows, n_cols)
+    else:
+        col_1d = np.zeros((n_rows, n_cols))
+        for i in range(len(col_idx)):
+            col_1d += sr_matrix[:, col_idx[i]].reshape(n_rows, n_cols)
     projected = np.where(maze == 1, col_1d, np.nan) #project the col on the maze
     if mask_zero:
         projected = np.where(projected == 0, np.nan, projected)
@@ -199,6 +204,19 @@ def plot_sr_col_at_reward_on_maze(maze, r, sr_matrix, name):
     plt.savefig(f"{name}_sr_col_at_reward.png")
     return fig
 
+def plot_field_on_maze(maze, field_2d, ax=None, title=None, cbar_label="value", mask_walls=True):
+    """Plot a (H, W) field on the maze; walls are masked as nan."""
+    H, W = maze.shape
+    assert field_2d.shape == (H, W)
+    if ax is None:
+        fig, ax = plt.subplots(1, 1, figsize=(5, 5))
+    cmap = plt.cm.viridis.copy()
+    cmap.set_bad(color='white')
+    sns.heatmap(field_2d, ax=ax, cmap=cmap, annot=True, cbar_kws={'label': cbar_label},
+                xticklabels=range(W), yticklabels=range(H))
+    if title is not None:
+        ax.set_title(title)
+    return ax
 
 def plot_sr_open_field_fig2c(maze, sr_matrix, col_indices=None, name='open_field',
                              share_caxis=True, annot=False, n_cols=3, figsize_per=3, mask_zero=True):
