@@ -62,8 +62,10 @@ def hairpin_maze_general(n):
 
     # Optional: define start/end
     start = (0, 0)
-    end   = (n-1, 0)  # end near bottom-left (you can change)
-    return g, start, end
+    # Get free cells excluding the start
+    free_cells = np.argwhere((g == 1) & ~((np.indices(g.shape)[0] == start[0]) & (np.indices(g.shape)[1] == start[1])))
+    end_idx = np.random.choice(len(free_cells), size=3, replace=False)
+    return g, start, [tuple(free_cells[i]) for i in end_idx]
 
 def multicomp_maze(): #todo expand to generalized sizes 
     maze = np.ones((20, 20))
