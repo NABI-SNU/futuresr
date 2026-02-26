@@ -6,6 +6,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import ORJSONResponse
 
 from api.routers.eigen import eigen_router
+from api.routers.eval import eval_router
 from api.routers.learning import learning_router
 from api.routers.maze import maze_router
 
@@ -27,3 +28,4 @@ app.add_middleware(
 app.include_router(maze_router, prefix="/api/maze", tags=["maze"])
 app.include_router(learning_router, prefix="/api/learn", tags=["learning"])
 app.include_router(eigen_router, prefix="/api/eigen", tags=["eigen"])
+app.include_router(eval_router, prefix="/api/eval", tags=["eval"])

@@ -50,9 +50,9 @@ PRESET_METADATA: list[dict[str, object]] = [
     },
     {
         "name": "hairpin_general",
-        "description": "Generalized hairpin layout (currently returns n=9 internally).",
+        "description": "Generalized hairpin layout",
         "configurable": True,
-        "default_size": 9,
+        "default_size": 5,
     },
     {
         "name": "multicomp",
@@ -98,7 +98,7 @@ def get_preset_maze(name: str, size: int | None = None) -> dict[str, object]:
         maze = hairpin_maze()
         start = None
     elif maze_name == "hairpin_general":
-        maze, s_0, _ = hairpin_maze_general(size or 9)
+        maze, s_0, _ = hairpin_maze_general(size or 5)
         start = [int(s_0[0]), int(s_0[1])]
     elif maze_name == "multicomp":
         maze = multicomp_maze()
