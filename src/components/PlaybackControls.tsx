@@ -70,13 +70,14 @@ export function PlaybackControls() {
     if (!canPlay) return;
     setPlaying(true);
     timerRef.current = window.setInterval(() => {
-      setHistoryIndex(
-        useStore.getState().historyIndex >= maxIndex
-          ? 0
-          : useStore.getState().historyIndex + 1,
-      );
+      const current = useStore.getState().historyIndex;
+      if (current >= maxIndex) {
+        stopPlaying();
+      } else {
+        setHistoryIndex(current + 1);
+      }
     }, 400);
-  }, [canPlay, maxIndex, setHistoryIndex]);
+  }, [canPlay, maxIndex, setHistoryIndex, stopPlaying]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -125,7 +126,7 @@ export function PlaybackControls() {
         className="playback-slider"
       />
       <span className="playback-label">
-        iter {currentIter}/{totalIter}
+        learning {currentIter}/{totalIter}
       </span>
     </div>
   );

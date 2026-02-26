@@ -17,25 +17,16 @@
  * - `runAll()` — fires TD + SR + Eigen API calls in parallel (`Promise.all`),
  *   then derives `srValuesHistory` from the returned SR matrix snapshots.
  * - `setMaze()` — replaces maze/rewards/start and clears all cached results.
- *
- * ## Refactoring notes
- * - The store is intentionally flat (no slices) — if it grows, consider splitting
- *   into domain slices (maze, learning, overlay, ui) via Zustand's `combine` or
- *   separate stores.
- * - `toggleCell` mixes business rules (border guard, tool dispatch) with state
- *   mutation — could be extracted into a pure function for testability.
- * - `runAll` handles API orchestration + derived state; a middleware or thunk
- *   pattern could separate concerns.
  */
 import { create } from 'zustand';
-import { runTDLearning, runSRLearning, computeEigen } from '../api';
+import { runTDLearning, runSRLearning, computeEigen, resumeTDLearning, resumeSRLearning, revalueSR } from '../api';
 import type {
   MazePreset,
   TDLearningResponse,
   SRLearningResponse,
   EigenResponse,
 } from '../api/types';
-import { srValuesHistoryFromMatrices } from '../utils/sr';
+import { historyMinMax } from '../utils/color';
 
 // === View Modes ===
 /** Overlay visualization mode: TD values, SR values, or eigenvector heatmap */
@@ -74,7 +65,7 @@ export interface AppState {
   tdResult: TDLearningResponse | null;
   srResult: SRLearningResponse | null;
   eigenResult: EigenResponse | null;
-  /** Derived: V = M·r for each SR snapshot. Computed client-side from srResult. */
+  /** SR values history — now comes directly from backend response */
   srValuesHistory: number[][][] | null;
 
   // SR Revalue — populated by the /api/learn/sr/revalue endpoint
@@ -82,6 +73,16 @@ export interface AppState {
   revalueValues: number[][] | null;
   /** The reward map used for the most recent revalue computation */
   revalueRewards: number[][] | null;
+
+  // History-wide bounds for stable heatmap scales
+  /** min/max across all TD values_history snapshots (stable scale) */
+  tdHistoryBounds: { min: number; max: number } | null;
+  /** min/max across all SR values_history snapshots (stable scale) */
+  srHistoryBounds: { min: number; max: number } | null;
+
+  // TD learning-required flag — set when rewards change but TD hasn't re-learned
+  /** True when rewards changed and TD needs to re-learn to reflect new values */
+  tdNeedsRelearn: boolean;
 
   // Overlay
   overlayMode: OverlayMode;
@@ -118,10 +119,22 @@ export interface AppState {
   setError: (e: string | null) => void;
   setBottomSheetOpen: (v: boolean) => void;
   setSettingsOpen: (v: boolean) => void;
+  /** Move the start position to a new free cell */
+  moveStart: (toR: number, toC: number) => void;
+  /** Move a reward from one cell to another free cell */
+  moveReward: (fromR: number, fromC: number, toR: number, toC: number) => void;
+  /** Set a cell to wall (asWall=true) or free (asWall=false). Skips border, start, and reward cells. */
+  paintWall: (r: number, c: number, asWall: boolean) => void;
   /** Reset all learning results and derived data to null */
   clearResults: () => void;
-  /** Run TD + SR + Eigen in parallel; derive srValuesHistory from SR result */
+  /** Run TD + SR + Eigen in parallel */
   runAll: () => Promise<void>;
+  /** Resume TD learning from previous values with new rewards */
+  resumeTD: () => Promise<void>;
+  /** Resume SR learning from previous SR matrix on modified maze (topology change) */
+  resumeSR: (freezeM?: boolean) => Promise<void>;
+  /** Handle reward relocation: SR revalue instant, TD mark as needs-relearn */
+  handleRewardChange: () => Promise<void>;
   /** True if any of tdResult/srResult/eigenResult is non-null */
   hasResults: () => boolean;
 }
@@ -149,7 +162,7 @@ export const useStore = create<AppState>((set, get) => ({
   params: {
     alpha: 0.1,
     gamma: 0.9,
-    max_iter: 500,
+    max_iter: 10000,
     log_every: 50,
     seed: null,
   },
@@ -161,6 +174,10 @@ export const useStore = create<AppState>((set, get) => ({
 
   revalueValues: null,
   revalueRewards: null,
+
+  tdHistoryBounds: null,
+  srHistoryBounds: null,
+  tdNeedsRelearn: false,
 
   overlayMode: 'td',
   historyIndex: 0,
@@ -200,7 +217,7 @@ export const useStore = create<AppState>((set, get) => ({
         }
       }
     }
-    set({ maze: enforcedMaze, rewards: enforcedRewards, start: enforcedStart, tdResult: null, srResult: null, eigenResult: null, srValuesHistory: null, revalueValues: null, revalueRewards: null, historyIndex: 0, eigenIndex: 0 });
+    set({ maze: enforcedMaze, rewards: enforcedRewards, start: enforcedStart, tdResult: null, srResult: null, eigenResult: null, srValuesHistory: null, revalueValues: null, revalueRewards: null, tdHistoryBounds: null, srHistoryBounds: null, tdNeedsRelearn: false, historyIndex: 0, eigenIndex: 0 });
   },
 
   setPresets: (presets) => set({ presets }),
@@ -223,7 +240,7 @@ export const useStore = create<AppState>((set, get) => ({
       newMaze[r][c] = maze[r][c] === 1 ? 0 : 1;
       // Clear reward if turning into wall
       if (newMaze[r][c] === 0) newRewards[r][c] = 0;
-      set({ maze: newMaze, rewards: newRewards });
+      set({ maze: newMaze, rewards: newRewards, revalueValues: null, revalueRewards: null });
     } else if (editTool === 'reward') {
       if (maze[r][c] !== 1) return; // can't place reward on wall
       const newRewards = rewards.map(row => [...row]);
@@ -232,7 +249,7 @@ export const useStore = create<AppState>((set, get) => ({
       set({ rewards: newRewards });
     } else if (editTool === 'start') {
       if (maze[r][c] !== 1) return;
-      set({ start: [r, c] });
+      set({ start: [r, c], revalueValues: null, revalueRewards: null });
     }
   },
 
@@ -250,25 +267,69 @@ export const useStore = create<AppState>((set, get) => ({
   setError: (error) => set({ error }),
   setBottomSheetOpen: (bottomSheetOpen) => set({ bottomSheetOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  moveStart: (toR, toC) => {
+    const { maze } = get();
+    if (maze[toR]?.[toC] !== 1) return; // target must be free
+    set({ start: [toR, toC], revalueValues: null, revalueRewards: null });
+  },
+
+  moveReward: (fromR, fromC, toR, toC) => {
+    const { maze, rewards } = get();
+    if (maze[toR]?.[toC] !== 1) return; // target must be free
+    const val = rewards[fromR]?.[fromC] ?? 0;
+    if (val === 0) return; // nothing to move
+    const newRewards = rewards.map(row => [...row]);
+    newRewards[fromR][fromC] = 0;
+    newRewards[toR][toC] = val;
+    set({ rewards: newRewards });
+  },
+
+  paintWall: (r, c, asWall) => {
+    const { maze, rewards, start } = get();
+    const rows = maze.length;
+    const cols = maze[0].length;
+    // Skip out-of-bounds
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+    // Skip border cells
+    if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) return;
+    // Skip cells with start marker
+    if (start[0] === r && start[1] === c) return;
+    // Skip cells with reward
+    if ((rewards[r]?.[c] ?? 0) !== 0) return;
+    const target = asWall ? 0 : 1;
+    if (maze[r][c] === target) return; // already in desired state
+    const newMaze = maze.map(row => [...row]);
+    newMaze[r][c] = target;
+    set({ maze: newMaze, revalueValues: null, revalueRewards: null });
+  },
+
   clearResults: () =>
-    set({ tdResult: null, srResult: null, eigenResult: null, srValuesHistory: null, revalueValues: null, revalueRewards: null, historyIndex: 0, eigenIndex: 0 }),
+    set({ tdResult: null, srResult: null, eigenResult: null, srValuesHistory: null, revalueValues: null, revalueRewards: null, tdHistoryBounds: null, srHistoryBounds: null, tdNeedsRelearn: false, historyIndex: 0, eigenIndex: 0 }),
+
   runAll: async () => {
     const { maze, rewards, start, params } = get();
     set({ loading: true, error: null });
     try {
       const [td, sr, eigen] = await Promise.all([
         runTDLearning({ maze, rewards, start, ...params }),
-        runSRLearning({ maze, rewards, start, ...params }),
+        runSRLearning({ maze, rewards, start, ...params, return_sr_history: false }),
         computeEigen({ maze, gamma: params.gamma }),
       ]);
-      const srValuesHistory = srValuesHistoryFromMatrices(sr.sr_matrix_history, rewards, maze);
+      const srValuesHistory = sr.values_history;
+      const tdBounds = historyMinMax(td.values_history, maze);
+      const srBounds = historyMinMax(srValuesHistory, maze);
       set({
         tdResult: td,
         srResult: sr,
         eigenResult: eigen,
         srValuesHistory,
+        revalueValues: null,
+        revalueRewards: null,
         historyIndex: 0,
         eigenIndex: 0,
+        tdHistoryBounds: tdBounds,
+        srHistoryBounds: srBounds,
+        tdNeedsRelearn: false,
       });
     } catch (e: unknown) {
       set({ error: e instanceof Error ? e.message : 'Learning failed' });
@@ -276,6 +337,86 @@ export const useStore = create<AppState>((set, get) => ({
       set({ loading: false });
     }
   },
+
+  resumeTD: async () => {
+    const { maze, rewards, start, params, tdResult } = get();
+    if (!tdResult) return;
+    set({ loading: true, error: null });
+    try {
+      const td = await resumeTDLearning({
+        maze, rewards, start, ...params,
+        init_values: tdResult.final_values,
+      });
+      const tdBounds = historyMinMax(td.values_history, maze);
+      set({
+        tdResult: td,
+        historyIndex: 0,
+        tdHistoryBounds: tdBounds,
+        tdNeedsRelearn: false,
+      });
+    } catch (e: unknown) {
+      set({ error: e instanceof Error ? e.message : 'TD resume failed' });
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  resumeSR: async (freezeM = false) => {
+    const { maze, rewards, start, params, srResult } = get();
+    if (!srResult) return;
+    const rows = maze.length;
+    const cols = maze[0]?.length ?? 0;
+    set({ loading: true, error: null });
+    try {
+      const sr = await resumeSRLearning({
+        maze, rewards, start,
+        init_sr_matrix: srResult.final_sr_matrix,
+        maze_shape: [rows, cols],
+        freeze_m: freezeM,
+        alpha: params.alpha,
+        gamma: params.gamma,
+        max_iter: params.max_iter,
+        log_every: params.log_every,
+        seed: params.seed,
+      });
+      const srValuesHistory = sr.values_history;
+      const srBounds = historyMinMax(srValuesHistory, maze);
+      set({
+        srResult: sr,
+        srValuesHistory,
+        revalueValues: null,
+        revalueRewards: null,
+        historyIndex: 0,
+        srHistoryBounds: srBounds,
+      });
+    } catch (e: unknown) {
+      set({ error: e instanceof Error ? e.message : 'SR resume failed' });
+    } finally {
+      set({ loading: false });
+    }
+  },
+
+  handleRewardChange: async () => {
+    const { maze, rewards, srResult } = get();
+    // Mark TD as needing re-learning; reset playback to iter 0
+    set({ tdNeedsRelearn: true, historyIndex: 0, srValuesHistory: null });
+    // SR revalue: compute V = M·r_new instantly (no re-learning)
+    if (srResult) {
+      const rows = maze.length;
+      const cols = maze[0]?.length ?? 0;
+      try {
+        const res = await revalueSR({
+          sr_matrix: srResult.final_sr_matrix,
+          maze_shape: [rows, cols],
+          rewards,
+        });
+        set({ revalueValues: res.values, revalueRewards: rewards });
+      } catch {
+        // Revalue failure is non-critical
+      }
+    }
+  },
+
   hasResults: () => {
     const { tdResult, srResult, eigenResult } = get();
     return tdResult !== null || srResult !== null || eigenResult !== null;

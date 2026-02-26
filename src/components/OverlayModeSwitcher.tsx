@@ -37,18 +37,27 @@ export function OverlayModeSwitcher() {
     { id: 'eigen', label: 'Eigen', available: eigenResult !== null },
   ];
 
+  const modeDescriptions: Record<OverlayMode, string> = {
+    td: 'Learning: V(s) propagation',
+    sr: 'Learning: M(s,s\') · Revalue: V = M·r (instant)',
+    eigen: 'SR eigenvector decomposition',
+  };
+
   return (
     <div className="overlay-switcher">
-      {modes.map((m) => (
-        <button
-          key={m.id}
-          className={`overlay-btn ${overlayMode === m.id ? 'active' : ''}`}
-          disabled={!m.available}
-          onClick={() => setOverlayMode(m.id)}
-        >
-          {m.label}
-        </button>
-      ))}
+      <div className="overlay-pills">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            className={`overlay-btn ${overlayMode === m.id ? 'active' : ''}`}
+            disabled={!m.available}
+            onClick={() => setOverlayMode(m.id)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <span className="overlay-desc">{modeDescriptions[overlayMode]}</span>
     </div>
   );
 }

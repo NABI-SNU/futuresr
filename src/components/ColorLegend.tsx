@@ -47,6 +47,8 @@ export function ColorLegend() {
     eigenIndex,
     revalueValues,
     srValuesHistory,
+    tdHistoryBounds,
+    srHistoryBounds,
   } = useStore();
 
   let label = '';
@@ -56,16 +58,26 @@ export function ColorLegend() {
   const maze = useStore.getState().maze;
 
   if (overlayMode === 'td' && tdResult) {
-    const grid = tdResult.values_history[historyIndex] ?? tdResult.final_values;
-    const bounds = gridMinMax(grid, maze);
-    min = bounds.min;
-    max = bounds.max;
+    if (tdHistoryBounds) {
+      min = tdHistoryBounds.min;
+      max = tdHistoryBounds.max;
+    } else {
+      const grid = tdResult.values_history[historyIndex] ?? tdResult.final_values;
+      const bounds = gridMinMax(grid, maze);
+      min = bounds.min;
+      max = bounds.max;
+    }
     label = 'Value (TD)';
   } else if (overlayMode === 'sr' && srResult) {
-    const grid = revalueValues ?? srValuesHistory?.[historyIndex] ?? srResult.final_values;
-    const bounds = gridMinMax(grid, maze);
-    min = bounds.min;
-    max = bounds.max;
+    if (srHistoryBounds && !revalueValues) {
+      min = srHistoryBounds.min;
+      max = srHistoryBounds.max;
+    } else {
+      const grid = revalueValues ?? srValuesHistory?.[historyIndex] ?? srResult.final_values;
+      const bounds = gridMinMax(grid, maze);
+      min = bounds.min;
+      max = bounds.max;
+    }
     label = revalueValues ? 'Value (Revalued)' : 'Value (SR)';
   } else if (overlayMode === 'eigen' && eigenResult) {
     const grid = eigenResult.eigenvectors_on_maze[eigenIndex];

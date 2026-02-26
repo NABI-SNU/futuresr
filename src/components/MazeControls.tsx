@@ -118,22 +118,20 @@ export function MazeControls() {
             </select>
           </label>
           {currentPreset?.description && (
-            <p className="preset-desc">{currentPreset.description}</p>
+            <p className="preset-desc">
+              {currentPreset.description}
+            </p>
           )}
           {currentPreset?.configurable && (
             <label className="field">
-              <span className="field-label">
-                Size {currentPreset.default_size ? `(default: ${currentPreset.default_size})` : ''}
-              </span>
+              <span className="field-label">Size {currentPreset.default_size ? `(default: ${currentPreset.default_size})` : ''}</span>
               <input
                 type="number"
                 min={2}
                 max={30}
                 placeholder={String(currentPreset.default_size ?? '')}
                 value={presetSize}
-                onChange={(e) =>
-                  setPresetSize(e.target.value ? Number(e.target.value) : '')
-                }
+                onChange={(e) => setPresetSize(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </label>
           )}

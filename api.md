@@ -287,19 +287,21 @@ Runs temporal-difference learning on the maze. Returns the full value history fo
 ---
 
 ### 6. SR Learning
-
 ```
 POST /api/learn/sr
 ```
 
 Runs successor representation learning. Returns SR matrix history and derived values.
 
-#### Request Body — `LearningRequest`
+#### Request Body — `SRLearningRequest`
 
-Same as [TD Learning](#5-td-learning).
+All fields from [LearningRequest](#5-td-learning), plus:
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `return_sr_history` | bool | no | `true` | If `false`, omits the large `sr_matrix_history` array from the response to reduce payload size. |
 
 #### Response `200` — `SRLearningResponse`
-
 ```json
 {
   "sr_matrix_history": [
@@ -308,20 +310,22 @@ Same as [TD Learning](#5-td-learning).
   ],
   "final_sr_matrix": [[0.0, ...], ...],
   "final_values": [[0.0, ...], ...],
+  "values_history": [
+    [[0.0, ...], ...],
+    ...
+  ],
   "visited": [[0.0, ...], ...],
   "params": { ... }
 }
 ```
-
 | Field | Type | Shape | Description |
 |-------|------|-------|-------------|
-| `sr_matrix_history` | float[][][] | `[snapshots][n_total][n_total]` | SR matrix snapshots. `n_total = rows * cols` (includes wall states). |
+| `sr_matrix_history` | float[][][] \| null | `[snapshots][n_total][n_total]` | SR matrix snapshots. `null` if `return_sr_history=false`. |
 | `final_sr_matrix` | float[][] | `[n_total][n_total]` | Final SR matrix after all iterations |
 | `final_values` | float[][] | `[rows][cols]` | Value function derived from SR: `V = M * r` |
+| `values_history` | float[][][] | `[snapshots][rows][cols]` | Value function snapshots (`V = M_snapshot * r`) at each `log_every` interval. Same length as `sr_matrix_history`. |
 | `visited` | float[][] | `[rows][cols]` | Visit count heatmap |
 | `params` | object | — | Echo of learning parameters |
-
-**Note**: The SR matrix is `n_total x n_total` where `n_total = rows * cols`. States are indexed in row-major order: state index = `row * cols + col`. Wall states have all-zero rows and columns.
 
 ---
 
@@ -414,6 +418,158 @@ Computes the analytic SR matrix from the maze's transition matrix, then performs
 
 ---
 
+### 9. Rollout / Eval
+
+```
+POST /api/eval/rollout
+```
+
+Runs one greedy episode from start to reward using a pre-computed value map. Returns the path and step count for KPI display and path animation.
+
+#### Request Body — `RolloutRequest`
+
+| Field | Type | Required | Default | Constraints | Description |
+|-------|------|----------|---------|-------------|-------------|
+| `maze` | int[][] | yes | — | max 30x30, values 0/1 | Maze grid |
+| `rewards` | float[][] | yes | — | same shape as maze | Reward map (episode ends when agent reaches any non-zero reward cell) |
+| `start` | int[2] | yes | — | must be free cell | Start position `[row, col]` |
+| `values` | float[][] | yes | — | same shape as maze | Value function used for greedy action selection |
+| `policy_mode` | string | no | `"greedy"` | `greedy` or `epsilon_greedy` | Action selection mode |
+| `epsilon` | float | no | 0.0 | [0, 1] | Exploration rate (only used when `policy_mode="epsilon_greedy"`) |
+| `max_steps` | int | no | 500 | >= 1 | Maximum steps before timeout |
+| `seed` | int \| null | no | null | — | Random seed for tie-breaking and epsilon-greedy exploration |
+
+```json
+{
+  "maze": [[0,0,0,0,0],[0,1,1,1,0],[0,1,0,1,0],[0,1,1,1,0],[0,0,0,0,0]],
+  "rewards": [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,1,0],[0,0,0,0,0]],
+  "start": [1, 1],
+  "values": [[0,0,0,0,0],[0,0.1,0.2,0.3,0],[0,0.2,0,0.5,0],[0,0.3,0.5,1.0,0],[0,0,0,0,0]],
+  "max_steps": 200
+}
+```
+
+**Greedy rule**: At each step, move to the neighbor (up/down/left/right) with the highest value. Ties are broken randomly (seed-controlled). The episode ends when the agent reaches a cell with non-zero reward, or when `max_steps` is exceeded.
+
+**Loop detection**: If the agent visits the same cell more than `max_steps / 5` times, `looped` is set to `true`.
+
+#### Response `200` — `RolloutResponse`
+
+```json
+{
+  "path": [[1,1], [1,2], [1,3], [2,3], [3,3]],
+  "steps": 4,
+  "reached": true,
+  "looped": false,
+  "end": [3, 3]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `path` | int[][] | Sequence of `[row, col]` positions from start to end (inclusive) |
+| `steps` | int | Number of steps taken (= `len(path) - 1`) |
+| `reached` | bool | `true` if agent reached a reward cell |
+| `looped` | bool | `true` if loop was detected during episode |
+| `end` | int[2] | Final position `[row, col]` |
+
+---
+
+### 10. TD Resume (Reward Relocation)
+
+```
+POST /api/learn/td/resume
+```
+
+Continues TD learning from a previously learned value function with updated rewards. Demonstrates that TD must re-propagate values slowly after reward relocation, unlike SR's instant revalue.
+
+#### Request Body — `TDResumeRequest`
+
+All fields from [LearningRequest](#5-td-learning), plus:
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `init_values` | float[][] | yes | — | Previous value function to resume from (same shape as maze) |
+
+```json
+{
+  "maze": [[0,0,0,0,0],[0,1,1,1,0],[0,1,0,1,0],[0,1,1,1,0],[0,0,0,0,0]],
+  "rewards": [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,1,0,0,0],[0,0,0,0,0]],
+  "start": [1, 1],
+  "init_values": [[0,0,0,0,0],[0,0.1,0.2,0.3,0],[0,0.2,0,0.5,0],[0,0.3,0.5,1.0,0],[0,0,0,0,0]],
+  "max_iter": 1000,
+  "log_every": 50
+}
+```
+
+#### Response `200` — `TDLearningResponse`
+
+Same as [TD Learning](#5-td-learning). `values_history` shows how V converges from `init_values` toward the new reward layout.
+
+**Usage pattern**: After SR revalue shows instant adaptation, call this endpoint with the same maze/rewards but using the old TD values as `init_values`. The `values_history` shows the slow propagation — a direct comparison with SR's zero-cost revalue.
+
+---
+
+### 11. SR Resume (Topology Change)
+
+```
+POST /api/learn/sr/resume
+```
+
+Continues SR learning from a previously learned SR matrix on a **modified maze** (topology change). Demonstrates SR's limitation: when the maze structure changes, the old M is wrong and must be re-learned. Optionally freezes M to show the failure state.
+
+#### Request Body — `SRResumeRequest`
+
+| Field | Type | Required | Default | Constraints | Description |
+|-------|------|----------|---------|-------------|-------------|
+| `maze` | int[][] | yes | — | max 30x30 | **New** maze (after topology change) |
+| `rewards` | float[][] | yes | — | same shape as maze | Reward map |
+| `start` | int[2] | yes | — | free cell in new maze | Start position |
+| `init_sr_matrix` | float[][] | yes | — | `n_total x n_total` | Previous SR matrix (from old topology) |
+| `maze_shape` | int[2] | yes | — | `[rows, cols]` | Maze dimensions (for validation: `rows * cols` must match SR matrix size) |
+| `freeze_m` | bool | no | `false` | — | If `true`, skip learning and only compute `V = M * r` (shows failure state) |
+| `alpha` | float | no | 0.1 | (0, 1] | Learning rate |
+| `gamma` | float | no | 0.9 | [0, 1) | Discount factor |
+| `max_iter` | int | no | 500 | >= 1 | Learning iterations |
+| `log_every` | int | no | 50 | >= 1 | Snapshot interval |
+| `seed` | int \| null | no | null | — | Random seed |
+
+```json
+{
+  "maze": [[1,1,1,1,1],[1,1,1,1,1],[1,1,0,1,1],[1,1,1,1,1],[1,1,1,1,1]],
+  "rewards": [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,1],[0,0,0,0,0]],
+  "start": [0, 0],
+  "init_sr_matrix": [[1.0, 0.1, ...], ...],
+  "maze_shape": [5, 5],
+  "freeze_m": false,
+  "max_iter": 2000,
+  "log_every": 100
+}
+```
+
+#### Response `200` — `SRResumeResponse`
+
+```json
+{
+  "sr_matrix_history": null,
+  "final_sr_matrix": [[...], ...],
+  "final_values": [[...], ...],
+  "values_history": [[[...], ...], ...],
+  "visited": [[...], ...],
+  "params": { ... }
+}
+```
+
+Same fields as [SRLearningResponse](#6-sr-learning). When `freeze_m=true`, `values_history` contains a single snapshot and `visited` is all zeros (no learning occurred).
+
+**Usage pattern**:
+1. Run `/api/learn/sr` on the original maze → get `final_sr_matrix`
+2. Modify the maze (add/remove walls)
+3. Call `/api/learn/sr/resume` with `freeze_m=true` → see wrong values (SR's limitation)
+4. Call `/api/learn/sr/resume` with `freeze_m=false` → watch M recover over iterations via `values_history`
+
+---
+
 ## Error Handling
 
 All endpoints return `422 Unprocessable Entity` for validation errors:
@@ -444,14 +600,15 @@ Pydantic field-level validation errors (e.g., `alpha` out of range) return the s
 ## Frontend Integration Notes
 
 ### Typical Workflow
-
-1. **Get presets** → `GET /api/maze/presets`
 2. **Create maze** → `POST /api/maze/preset` or `POST /api/maze/generate`
 3. **Validate** (if user edits maze) → `POST /api/maze/validate`
 4. **Run learning** → `POST /api/learn/td` and/or `POST /api/learn/sr` (same request body)
-5. **Animate** → iterate over `values_history` (TD) or `sr_matrix_history` (SR) on the client
-6. **Revalue** → `POST /api/learn/sr/revalue` with modified rewards and the `final_sr_matrix` from step 4
-7. **Eigenvectors** → `POST /api/eigen` to visualize spatial basis functions
+5. **Animate** → iterate over `values_history` (TD or SR) on the client
+6. **Evaluate** → `POST /api/eval/rollout` with `final_values` to get steps-to-reward KPI
+7. **Revalue** → `POST /api/learn/sr/revalue` with modified rewards and the `final_sr_matrix` from step 4
+8. **TD Resume** → `POST /api/learn/td/resume` with old `final_values` + new rewards to show slow TD re-adaptation
+9. **Topology change** → modify maze, then `POST /api/learn/sr/resume` with `freeze_m=true` (failure) then `freeze_m=false` (recovery)
+10. **Eigenvectors** → `POST /api/eigen` to visualize spatial basis functions
 
 ### Response Size Considerations
 

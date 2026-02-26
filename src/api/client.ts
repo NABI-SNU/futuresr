@@ -26,8 +26,12 @@ import type {
   MazeResponse,
   ValidateResponse,
   LearningRequest,
+  SRLearningRequest,
+  TDResumeRequest,
+  SRResumeRequest,
   TDLearningResponse,
   SRLearningResponse,
+  SRResumeResponse,
   SRRevalueRequest,
   SRRevalueResponse,
   EigenRequest,
@@ -91,13 +95,22 @@ export function runTDLearning(req: LearningRequest): Promise<TDLearningResponse>
   return post<TDLearningResponse>('/api/learn/td', req);
 }
 
-export function runSRLearning(req: LearningRequest): Promise<SRLearningResponse> {
+export function runSRLearning(req: SRLearningRequest): Promise<SRLearningResponse> {
   return post<SRLearningResponse>('/api/learn/sr', req);
+}
+
+export function resumeTDLearning(req: TDResumeRequest): Promise<TDLearningResponse> {
+  return post<TDLearningResponse>('/api/learn/td/resume', req);
+}
+
+export function resumeSRLearning(req: SRResumeRequest): Promise<SRResumeResponse> {
+  return post<SRResumeResponse>('/api/learn/sr/resume', req);
 }
 
 export function revalueSR(req: SRRevalueRequest): Promise<SRRevalueResponse> {
   return post<SRRevalueResponse>('/api/learn/sr/revalue', req);
 }
+
 
 // === Eigen endpoint ===
 

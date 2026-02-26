@@ -124,3 +124,27 @@ export function gridMinMax(
   if (min === Infinity) return { min: 0, max: 0 };
   return { min, max };
 }
+
+/**
+ * Compute min/max across an entire values_history array (all snapshots),
+ * ignoring wall cells. Returns a stable scale for the whole learning run.
+ */
+export function historyMinMax(
+  history: number[][][],
+  maze: number[][],
+): { min: number; max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const snapshot of history) {
+    for (let r = 0; r < snapshot.length; r++) {
+      for (let c = 0; c < snapshot[r].length; c++) {
+        if (maze[r]?.[c] === 0) continue;
+        const v = snapshot[r][c];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+  }
+  if (min === Infinity) return { min: 0, max: 0 };
+  return { min, max };
+}

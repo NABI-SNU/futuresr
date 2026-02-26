@@ -68,6 +68,36 @@ export interface LearningRequest {
   seed?: number | null;
 }
 
+/** SR learning request — extends LearningRequest with SR-specific options */
+export interface SRLearningRequest extends LearningRequest {
+  /** If false, omits the large sr_matrix_history from the response. Default true. */
+  return_sr_history?: boolean;
+}
+
+/** TD resume request — continues TD learning from a previous value function */
+export interface TDResumeRequest extends LearningRequest {
+  /** Previous value function to resume from (same shape as maze) */
+  init_values: number[][];
+}
+
+/** SR resume request — continues SR learning from a previous SR matrix on a modified maze */
+export interface SRResumeRequest {
+  maze: number[][];
+  rewards: number[][];
+  start: [number, number];
+  /** Previous SR matrix from old topology (n_total x n_total) */
+  init_sr_matrix: number[][];
+  /** Maze dimensions [rows, cols] — rows*cols must match SR matrix size */
+  maze_shape: [number, number];
+  /** If true, skip learning and only compute V = M * r (shows failure state) */
+  freeze_m?: boolean;
+  alpha?: number;
+  gamma?: number;
+  max_iter?: number;
+  log_every?: number;
+  seed?: number | null;
+}
+
 export interface LearningParams {
   alpha: number;
   gamma: number;
@@ -84,12 +114,47 @@ export interface TDLearningResponse {
 }
 
 export interface SRLearningResponse {
-  sr_matrix_history: number[][][][];
+  /** SR matrix snapshots. null when return_sr_history=false. */
+  sr_matrix_history: number[][][][] | null;
   final_sr_matrix: number[][];
   final_values: number[][];
+  /** Value function snapshots (V = M_snapshot * r) at each log_every interval */
+  values_history: number[][][];
   visited: number[][];
   params: LearningParams;
 }
+
+/** SR resume response — same shape as SRLearningResponse */
+export type SRResumeResponse = SRLearningResponse;
+
+// Rollout / Eval
+export interface RolloutRequest {
+  maze: number[][];
+  rewards: number[][];
+  start: [number, number];
+  /** Value function used for greedy action selection */
+  values: number[][];
+  policy_mode?: 'greedy' | 'epsilon_greedy';
+  epsilon?: number;
+  max_steps?: number;
+  seed?: number | null;
+}
+
+export interface RolloutResponse {
+  /** Sequence of [row, col] positions from start to end (inclusive) */
+  path: number[][];
+  /** Number of steps taken (= path.length - 1) */
+  steps: number;
+  /** True if agent reached a reward cell */
+  reached: boolean;
+  /** True if loop was detected */
+  looped: boolean;
+  /** Final position [row, col] */
+  end: [number, number];
+}
+
+/** Direction for policy arrows */
+export type Direction = 'up' | 'down' | 'left' | 'right' | 'none';
 
 // SR Revalue
 export interface SRRevalueRequest {

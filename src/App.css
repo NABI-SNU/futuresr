@@ -136,9 +136,21 @@
 /* === Overlay Mode Switcher === */
 .overlay-switcher {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   padding: 4px 12px;
-  justify-content: center;
+}
+
+.overlay-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.overlay-desc {
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
 }
 
 .overlay-btn {
@@ -179,6 +191,7 @@
   border-radius: var(--radius);
   overflow: hidden;
   border: 2px solid var(--border);
+  container-type: size;
 }
 
 .maze-cell {
@@ -197,7 +210,11 @@
 }
 
 .cell-icon {
-  font-size: clamp(8px, 2.5vw, 16px);
+  /* Half a cell: use container-query units relative to .maze-grid */
+  font-size: min(
+    calc(50cqw / var(--maze-cols)),
+    calc(50cqh / var(--maze-rows))
+  );
   line-height: 1;
   pointer-events: none;
 }
@@ -210,8 +227,31 @@
   color: #ef4444;
 }
 
+
 .maze-cell.start .cell-icon {
   color: #34d399;
+}
+
+/* === Drag-and-Drop === */
+.maze-grid.dragging {
+  cursor: grabbing;
+}
+
+.maze-cell.drag-source .cell-icon {
+  opacity: 0.3;
+}
+
+.maze-cell.drag-over {
+  box-shadow: inset 0 0 0 2px var(--primary);
+  background-color: rgba(99, 102, 241, 0.15) !important;
+}
+
+.maze-cell.draggable {
+  cursor: grab;
+}
+
+.maze-grid.dragging .maze-cell.draggable {
+  cursor: grabbing;
 }
 
 /* === Edit Toolbar === */
@@ -298,6 +338,56 @@
   font-size: 10px;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+}
+
+.convergence-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 16px;
+}
+
+/* === Re-learn Badge === */
+.relearn-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  margin: 0 12px;
+  background: rgba(251, 191, 36, 0.15);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: var(--radius);
+  color: #fbbf24;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kpi-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-unit {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.kpi-status {
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 /* === Playback Controls === */
