@@ -88,4 +88,4 @@ curl -X POST http://localhost:8000/api/sessions
 # ... (나머지 단계)
 ```
 
-자세한 API 사용법은 `README_API.md`를 참조하세요.
+자세한 API 사용법은 `API_GUIDE.md`를 참조하세요.
