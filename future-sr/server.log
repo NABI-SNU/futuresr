@@ -1,0 +1,9 @@
+INFO:     Will watch for changes in these directories: ['E:\\dev\\future-sr']
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [44588] using WatchFiles
+INFO:     Started server process [47936]
+INFO:     Waiting for application startup.
+2026-02-07 13:04:19,742 - api.main - INFO - Starting Future-SR API server
+2026-02-07 13:04:19,742 - api.main - INFO - Session TTL: 1 hours
+2026-02-07 13:04:19,742 - api.main - INFO - Cleanup interval: 300 seconds
+INFO:     Application startup complete.

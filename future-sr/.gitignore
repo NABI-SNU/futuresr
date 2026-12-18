@@ -1,0 +1,9 @@
+**/__pycache__/
+**/*.png
+api/temp/
+.env
+venv/
+*.pyc
+.pytest_cache/
+
+
